@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Payments – Smart Parking{% endblock %}
+{% block content %}
+<h4 class="fw-bold mb-4"><i class="bi bi-credit-card me-2 text-primary"></i>Payment History</h4>
+
+<form method="GET" class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-sm-6 col-md-2">
+        <label class="form-label small">From Date</label>
+        <input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm"/>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label class="form-label small">To Date</label>
+        <input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm"/>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label class="form-label small">Method</label>
+        <select name="method" class="form-select form-select-sm">
+          <option value="">All</option>
+          <option value="Cash"  {% if method=='Cash' %}selected{% endif %}>Cash</option>
+          <option value="UPI"   {% if method=='UPI' %}selected{% endif %}>UPI</option>
+          <option value="Card"  {% if method=='Card' %}selected{% endif %}>Card</option>
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label class="form-label small">Status</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All</option>
+          <option value="Completed" {% if status=='Completed' %}selected{% endif %}>Completed</option>
+          <option value="Pending"   {% if status=='Pending' %}selected{% endif %}>Pending</option>
+          <option value="Failed"    {% if status=='Failed' %}selected{% endif %}>Failed</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+        <a href="{{ url_for('payments.list_payments') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+      </div>
+    </div>
+  </div>
+</form>
+
+<div class="alert alert-success py-2 mb-3">
+  <strong>Total Collected (filtered): ₹{{ "%.2f"|format(total) }}</strong>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th>Pay ID</th><th>Parking ID</th><th>Vehicle</th><th>Owner</th>
+            <th>Date</th><th>Amount</th><th>Method</th><th>Status</th><th>Reference</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for p in payments %}
+        <tr>
+          <td class="text-muted">{{ p.payment_id }}</td>
+          <td>{{ p.parking_id }}</td>
+          <td><span class="badge bg-dark text-white font-monospace">{{ p.registration_number }}</span></td>
+          <td>{{ p.owner_name }}</td>
+          <td>{{ p.payment_date.strftime('%d %b %Y %H:%M') if p.payment_date else '—' }}</td>
+          <td class="fw-semibold">₹{{ "%.2f"|format(p.amount) }}</td>
+          <td><span class="badge bg-primary-soft text-primary">{{ p.payment_method }}</span></td>
+          <td>
+            {% if p.payment_status == 'Completed' %}<span class="badge bg-success">Completed</span>
+            {% elif p.payment_status == 'Pending'  %}<span class="badge bg-warning text-dark">Pending</span>
+            {% else %}<span class="badge bg-danger">Failed</span>{% endif %}
+          </td>
+          <td class="text-muted font-monospace small">{{ p.transaction_reference or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-center text-muted py-4">No payment records found.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

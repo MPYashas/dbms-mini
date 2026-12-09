@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Parking Lots – Smart Parking{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="fw-bold mb-0"><i class="bi bi-building me-2 text-primary"></i>Parking Lots</h4>
+  {% if session.role == 'admin' %}
+  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addLotModal">
+    <i class="bi bi-plus-lg me-1"></i>Add Lot
+  </button>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+{% for lot in lots %}
+<div class="col-md-6 col-xl-4">
+  <div class="card border-0 shadow-sm h-100">
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <h6 class="fw-bold mb-0">{{ lot.lot_name }}</h6>
+        <span class="badge bg-{{ 'success' if lot.status=='Active' else ('warning' if lot.status=='Maintenance' else 'secondary') }}">
+          {{ lot.status }}
+        </span>
+      </div>
+      <p class="text-muted small mb-2"><i class="bi bi-geo-alt me-1"></i>{{ lot.location }}</p>
+      <div class="d-flex gap-2 mb-3">
+        <span class="badge bg-success-soft text-success p-2">{{ lot.available or 0 }} Available</span>
+        <span class="badge bg-warning-soft text-warning p-2">{{ lot.occupied or 0 }} Occupied</span>
+        <span class="badge bg-danger-soft text-danger p-2">{{ lot.maintenance or 0 }} Maintenance</span>
+      </div>
+      <div class="d-flex justify-content-between text-muted small">
+        <span><i class="bi bi-clock me-1"></i>{{ lot.opening_time }} – {{ lot.closing_time }}</span>
+        <span>Capacity: {{ lot.total_capacity }}</span>
+      </div>
+      {% set occ = (lot.occupied or 0) %}
+      {% set total = (lot.slot_count or 1) %}
+      {% set pct = (occ / total * 100)|round(0)|int %}
+      <div class="progress mt-2" style="height:6px">
+        <div class="progress-bar bg-{{ 'danger' if pct > 80 else ('warning' if pct > 50 else 'success') }}"
+             style="width:{{ pct }}%"></div>
+      </div>
+      <small class="text-muted">{{ pct }}% occupied</small>
+    </div>
+    {% if session.role == 'admin' %}
+    <div class="card-footer bg-transparent border-0 pt-0">
+      <button class="btn btn-sm btn-outline-primary"
+              onclick="openEditLot({{ lot.lot_id }}, '{{ lot.lot_name|e }}', '{{ lot.location|e }}',
+                        {{ lot.total_capacity }}, '{{ lot.opening_time }}', '{{ lot.closing_time }}', '{{ lot.status }}')">
+        <i class="bi bi-pencil me-1"></i>Edit
+      </button>
+      <a href="{{ url_for('parking_slots.list_slots', lot_id=lot.lot_id) }}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-grid-3x3-gap me-1"></i>View Slots
+      </a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+<div class="col-12 text-center text-muted py-4">No parking lots configured.</div>
+{% endfor %}
+</div>
+
+<!-- Add Lot Modal -->
+<div class="modal fade" id="addLotModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form method="POST" action="{{ url_for('parking_lots.add_lot') }}" class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Add Parking Lot</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label">Lot Name *</label>
+          <input type="text" name="lot_name" class="form-control" required/></div>
+        <div class="mb-3"><label class="form-label">Location *</label>
+          <input type="text" name="location" class="form-control" required/></div>
+        <div class="mb-3"><label class="form-label">Total Capacity *</label>
+          <input type="number" name="total_capacity" class="form-control" min="1" required/></div>
+        <div class="row">
+          <div class="col mb-3"><label class="form-label">Opening Time</label>
+            <input type="time" name="opening_time" class="form-control" value="06:00"/></div>
+          <div class="col mb-3"><label class="form-label">Closing Time</label>
+            <input type="time" name="closing_time" class="form-control" value="23:00"/></div>
+        </div>
+        <div class="mb-3"><label class="form-label">Status</label>
+          <select name="status" class="form-select">
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+            <option value="Maintenance">Maintenance</option>
+          </select></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Lot Modal -->
+<div class="modal fade" id="editLotModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form method="POST" id="editLotForm" class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Edit Parking Lot</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label">Lot Name *</label>
+          <input type="text" name="lot_name" id="el_name" class="form-control" required/></div>
+        <div class="mb-3"><label class="form-label">Location *</label>
+          <input type="text" name="location" id="el_loc" class="form-control" required/></div>
+        <div class="mb-3"><label class="form-label">Total Capacity *</label>
+          <input type="number" name="total_capacity" id="el_cap" class="form-control" min="1" required/></div>
+        <div class="row">
+          <div class="col mb-3"><label class="form-label">Opening Time</label>
+            <input type="time" name="opening_time" id="el_open" class="form-control"/></div>
+          <div class="col mb-3"><label class="form-label">Closing Time</label>
+            <input type="time" name="closing_time" id="el_close" class="form-control"/></div>
+        </div>
+        <div class="mb-3"><label class="form-label">Status</label>
+          <select name="status" id="el_status" class="form-select">
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+            <option value="Maintenance">Maintenance</option>
+          </select></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Update</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openEditLot(id, name, loc, cap, open, close, status) {
+  document.getElementById('editLotForm').action = '/lots/' + id + '/edit';
+  document.getElementById('el_name').value   = name;
+  document.getElementById('el_loc').value    = loc;
+  document.getElementById('el_cap').value    = cap;
+  document.getElementById('el_open').value   = open;
+  document.getElementById('el_close').value  = close;
+  document.getElementById('el_status').value = status;
+  new bootstrap.Modal(document.getElementById('editLotModal')).show();
+}
+</script>
+{% endblock %}

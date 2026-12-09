@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}SQL Demo – Smart Parking{% endblock %}
+{% block content %}
+<h4 class="fw-bold mb-2"><i class="bi bi-terminal me-2 text-primary"></i>SQL Query Demonstration</h4>
+<p class="text-muted mb-4">Select a predefined query to execute it against the live database. Only read-only queries are permitted here.</p>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-2">
+        {% for key, (label, sql) in queries.items() %}
+        <button class="btn btn-outline-secondary w-100 text-start mb-1 py-2 query-btn"
+                data-key="{{ key }}" onclick="runQuery('{{ key }}')">
+          <i class="bi bi-play-fill text-success me-2"></i>{{ label }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+        <span class="fw-semibold" id="queryLabel">Select a query</span>
+        <span class="badge bg-secondary" id="rowCount"></span>
+      </div>
+      <div class="card-body p-2">
+        <pre id="sqlText" class="bg-light p-3 rounded small" style="max-height:120px;overflow-y:auto;white-space:pre-wrap"></pre>
+      </div>
+      <div class="card-body p-0" id="resultsArea">
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-database fs-3 d-block mb-2"></i>Click a query to run it
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const QUERIES = {{ queries | tojson }};
+
+function runQuery(key) {
+  document.querySelectorAll('.query-btn').forEach(b => b.classList.remove('active'));
+  event.target.closest('.query-btn').classList.add('active');
+
+  const [label, sql] = QUERIES[key];
+  document.getElementById('queryLabel').textContent = label;
+  document.getElementById('sqlText').textContent = sql.trim();
+  document.getElementById('rowCount').textContent = 'Running…';
+  document.getElementById('resultsArea').innerHTML = `
+    <div class="text-center py-4"><div class="spinner-border text-primary"></div></div>`;
+
+  fetch('/reports/sql/run/' + key)
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) {
+        document.getElementById('resultsArea').innerHTML =
+          `<div class="alert alert-danger m-3">${data.error}</div>`;
+        document.getElementById('rowCount').textContent = 'Error';
+        return;
+      }
+      const rows = data.rows;
+      document.getElementById('rowCount').textContent = rows.length + ' row(s)';
+      if (rows.length === 0) {
+        document.getElementById('resultsArea').innerHTML =
+          '<div class="text-muted text-center py-4">No results returned.</div>';
+        return;
+      }
+      const cols = Object.keys(rows[0]);
+      let html = `<div class="table-responsive" style="max-height:400px;overflow-y:auto">
+        <table class="table table-sm table-hover align-middle mb-0 small">
+        <thead class="table-light sticky-top"><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+        <tbody>`;
+      rows.forEach(row => {
+        html += '<tr>' + cols.map(c => `<td>${row[c] !== null ? row[c] : '—'}</td>`).join('') + '</tr>';
+      });
+      html += '</tbody></table></div>';
+      document.getElementById('resultsArea').innerHTML = html;
+    });
+}
+</script>
+{% endblock %}

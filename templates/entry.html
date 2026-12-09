@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Vehicle Entry – Smart Parking{% endblock %}
+{% block content %}
+<h4 class="fw-bold mb-4"><i class="bi bi-box-arrow-in-right me-2 text-success"></i>Vehicle Entry</h4>
+
+<div class="row g-4">
+  <!-- Step 1: Find Vehicle -->
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent fw-semibold">
+        <span class="badge bg-primary me-2">1</span>Find Vehicle
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label">Registration Number</label>
+          <div class="input-group">
+            <input type="text" id="searchReg" class="form-control text-uppercase"
+                   placeholder="KA01AB1234" oninput="this.value=this.value.toUpperCase()"/>
+            <button class="btn btn-primary" onclick="searchVehicle()">
+              <i class="bi bi-search"></i> Search
+            </button>
+          </div>
+        </div>
+        <div id="vehicleInfo" class="d-none">
+          <div class="alert alert-success py-2">
+            <strong id="vi_name"></strong><br/>
+            <small id="vi_type"></small> &nbsp;|&nbsp; <small id="vi_owner"></small>
+          </div>
+        </div>
+        <div id="vehicleNotFound" class="d-none">
+          <div class="alert alert-warning py-2">
+            Vehicle not registered.
+            <a href="{{ url_for('vehicles.list_vehicles') }}" class="alert-link">Register here →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2: Select Slot -->
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent fw-semibold">
+        <span class="badge bg-primary me-2">2</span>Select Slot
+      </div>
+      <div class="card-body">
+        <div class="row g-2 mb-3">
+          <div class="col-auto">
+            <label class="form-label">Parking Lot</label>
+            <select id="lotSelect" class="form-select" onchange="loadSlots()">
+              <option value="">All Lots</option>
+              {% for lot in lots %}
+              <option value="{{ lot.lot_id }}">{{ lot.lot_name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-auto align-self-end">
+            <button class="btn btn-outline-primary" onclick="loadSlots()">
+              <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+            </button>
+          </div>
+        </div>
+
+        <div id="slotGrid" class="slot-grid mb-3"></div>
+        <div id="suggestionBanner" class="alert alert-info py-2 d-none"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Entry Form -->
+<div id="confirmSection" class="mt-4 d-none">
+  <div class="card border-0 shadow-sm border-start border-4 border-success">
+    <div class="card-body">
+      <h6 class="fw-semibold mb-3">Confirm Entry</h6>
+      <form method="POST" action="{{ url_for('parking.entry') }}">
+        <input type="hidden" name="vehicle_id" id="hidden_vehicle_id"/>
+        <input type="hidden" name="slot_id"    id="hidden_slot_id"/>
+        <div class="row g-3 mb-3">
+          <div class="col-sm-4">
+            <label class="form-label text-muted">Vehicle</label>
+            <div class="fw-semibold font-monospace" id="conf_reg"></div>
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label text-muted">Slot</label>
+            <div class="fw-semibold" id="conf_slot"></div>
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label text-muted">Entry Time</label>
+            <div class="fw-semibold" id="conf_time"></div>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-success px-4">
+          <i class="bi bi-check-lg me-2"></i>Confirm Entry
+        </button>
+        <button type="button" class="btn btn-outline-secondary ms-2" onclick="resetEntry()">Reset</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let selectedVehicle = null;
+let selectedSlot    = null;
+
+function searchVehicle() {
+  const reg = document.getElementById('searchReg').value.trim();
+  if (!reg) return;
+  fetch('/vehicles/api/search?q=' + encodeURIComponent(reg))
+    .then(r => r.json())
+    .then(data => {
+      const info = document.getElementById('vehicleInfo');
+      const notFound = document.getElementById('vehicleNotFound');
+      if (data.length > 0) {
+        const v = data[0];
+        selectedVehicle = v;
+        document.getElementById('vi_name').textContent  = v.registration_number;
+        document.getElementById('vi_type').textContent  = v.vehicle_type;
+        document.getElementById('vi_owner').textContent = v.owner_name + ' (' + v.phone_number + ')';
+        info.classList.remove('d-none');
+        notFound.classList.add('d-none');
+        document.getElementById('hidden_vehicle_id').value = v.vehicle_id;
+        loadSlots();
+      } else {
+        selectedVehicle = null;
+        info.classList.add('d-none');
+        notFound.classList.remove('d-none');
+      }
+    });
+}
+
+function loadSlots() {
+  if (!selectedVehicle) return;
+  const lotId = document.getElementById('lotSelect').value;
+  const url   = '/slots/api/available?vehicle_type=' + encodeURIComponent(selectedVehicle.vehicle_type)
+                + (lotId ? '&lot_id=' + lotId : '');
+  fetch(url).then(r => r.json()).then(slots => {
+    const grid = document.getElementById('slotGrid');
+    grid.innerHTML = '';
+    if (slots.length === 0) {
+      grid.innerHTML = '<div class="alert alert-warning">No available slots for this vehicle type.</div>';
+      return;
+    }
+    slots.forEach(s => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'slot-btn btn btn-outline-success';
+      btn.innerHTML = `<strong>${s.slot_number}</strong><br><small>${s.lot_name}</small><br><small>Fl.${s.floor_number}</small>`;
+      btn.onclick = () => selectSlot(s, btn);
+      grid.appendChild(btn);
+    });
+    // Auto-suggest first
+    const banner = document.getElementById('suggestionBanner');
+    banner.textContent = 'Suggested slot: ' + slots[0].slot_number + ' (' + slots[0].lot_name + ')';
+    banner.classList.remove('d-none');
+  });
+}
+
+function selectSlot(slot, btn) {
+  document.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('active', 'btn-success'));
+  btn.classList.add('active', 'btn-success');
+  selectedSlot = slot;
+  document.getElementById('hidden_slot_id').value = slot.slot_id;
+  document.getElementById('conf_reg').textContent  = selectedVehicle ? selectedVehicle.registration_number : '';
+  document.getElementById('conf_slot').textContent = slot.slot_number + ' – ' + slot.lot_name;
+  document.getElementById('conf_time').textContent = new Date().toLocaleTimeString();
+  document.getElementById('confirmSection').classList.remove('d-none');
+}
+
+function resetEntry() {
+  selectedVehicle = null;
+  selectedSlot    = null;
+  document.getElementById('searchReg').value = '';
+  document.getElementById('vehicleInfo').classList.add('d-none');
+  document.getElementById('slotGrid').innerHTML = '';
+  document.getElementById('confirmSection').classList.add('d-none');
+  document.getElementById('suggestionBanner').classList.add('d-none');
+}
+</script>
+{% endblock %}

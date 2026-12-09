@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>{% block title %}Smart Parking{% endblock %}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+</head>
+<body class="bg-light">
+
+<!-- Sidebar -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <i class="bi bi-p-square-fill me-2"></i>SmartPark
+  </div>
+  <nav class="sidebar-nav">
+    <a href="{{ url_for('auth.dashboard') }}"       class="nav-link {% if request.endpoint=='auth.dashboard' %}active{% endif %}">
+      <i class="bi bi-speedometer2"></i> Dashboard
+    </a>
+    <a href="{{ url_for('owners.list_owners') }}"   class="nav-link {% if 'owners' in request.endpoint %}active{% endif %}">
+      <i class="bi bi-people"></i> Owners
+    </a>
+    <a href="{{ url_for('vehicles.list_vehicles') }}" class="nav-link {% if 'vehicles' in request.endpoint %}active{% endif %}">
+      <i class="bi bi-car-front"></i> Vehicles
+    </a>
+    <a href="{{ url_for('parking_lots.list_lots') }}" class="nav-link {% if 'parking_lots' in request.endpoint %}active{% endif %}">
+      <i class="bi bi-building"></i> Parking Lots
+    </a>
+    <a href="{{ url_for('parking_slots.list_slots') }}" class="nav-link {% if 'parking_slots' in request.endpoint %}active{% endif %}">
+      <i class="bi bi-grid-3x3-gap"></i> Parking Slots
+    </a>
+    <hr class="sidebar-divider"/>
+    <a href="{{ url_for('parking.entry') }}"         class="nav-link {% if request.endpoint=='parking.entry' %}active{% endif %}">
+      <i class="bi bi-box-arrow-in-right"></i> Vehicle Entry
+    </a>
+    <a href="{{ url_for('parking.exit_page') }}"     class="nav-link {% if request.endpoint=='parking.exit_page' %}active{% endif %}">
+      <i class="bi bi-box-arrow-right"></i> Vehicle Exit
+    </a>
+    <a href="{{ url_for('parking.active_sessions') }}" class="nav-link {% if request.endpoint=='parking.active_sessions' %}active{% endif %}">
+      <i class="bi bi-activity"></i> Active Parking
+    </a>
+    <a href="{{ url_for('parking.history') }}"       class="nav-link {% if request.endpoint=='parking.history' %}active{% endif %}">
+      <i class="bi bi-clock-history"></i> Parking History
+    </a>
+    <a href="{{ url_for('payments.list_payments') }}" class="nav-link {% if 'payments' in request.endpoint %}active{% endif %}">
+      <i class="bi bi-credit-card"></i> Payments
+    </a>
+    <hr class="sidebar-divider"/>
+    <a href="{{ url_for('reports.reports') }}"       class="nav-link {% if request.endpoint=='reports.reports' %}active{% endif %}">
+      <i class="bi bi-bar-chart-line"></i> Reports
+    </a>
+    {% if session.role == 'admin' %}
+    <a href="{{ url_for('reports.sql_demo') }}"      class="nav-link {% if request.endpoint=='reports.sql_demo' %}active{% endif %}">
+      <i class="bi bi-terminal"></i> SQL Demo
+    </a>
+    {% endif %}
+    <hr class="sidebar-divider"/>
+    <a href="{{ url_for('auth.logout') }}" class="nav-link text-danger">
+      <i class="bi bi-box-arrow-left"></i> Logout
+    </a>
+  </nav>
+</div>
+
+<!-- Main Content -->
+<div class="main-content" id="main-content">
+
+  <!-- Topbar -->
+  <div class="topbar d-flex align-items-center justify-content-between px-4 py-2">
+    <button class="btn btn-sm btn-outline-secondary" id="sidebarToggle">
+      <i class="bi bi-list fs-5"></i>
+    </button>
+    <div class="d-flex align-items-center gap-3">
+      <span class="badge bg-{{ 'primary' if session.role=='admin' else 'secondary' }} text-uppercase">
+        {{ session.role }}
+      </span>
+      <span class="fw-semibold text-muted">{{ session.full_name }}</span>
+    </div>
+  </div>
+
+  <!-- Flash Messages -->
+  <div class="px-4 pt-3">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+      <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+  </div>
+
+  <!-- Page Content -->
+  <div class="p-4">
+    {% block content %}{% endblock %}
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

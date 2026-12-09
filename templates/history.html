@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Parking History – Smart Parking{% endblock %}
+{% block content %}
+<h4 class="fw-bold mb-4"><i class="bi bi-clock-history me-2 text-primary"></i>Parking History</h4>
+
+<!-- Filters -->
+<form method="GET" class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-sm-6 col-md-2">
+        <label class="form-label small">From Date</label>
+        <input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm"/>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label class="form-label small">To Date</label>
+        <input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm"/>
+      </div>
+      <div class="col-sm-6 col-md-3">
+        <label class="form-label small">Registration No.</label>
+        <input type="text" name="reg" value="{{ reg }}" class="form-control form-control-sm text-uppercase" placeholder="KA01AB…"/>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label class="form-label small">Parking Status</label>
+        <select name="parking_status" class="form-select form-select-sm">
+          <option value="">All</option>
+          <option value="Active" {% if park_stat=='Active' %}selected{% endif %}>Active</option>
+          <option value="Completed" {% if park_stat=='Completed' %}selected{% endif %}>Completed</option>
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label class="form-label small">Payment Status</label>
+        <select name="payment_status" class="form-select form-select-sm">
+          <option value="">All</option>
+          <option value="Completed" {% if pay_stat=='Completed' %}selected{% endif %}>Completed</option>
+          <option value="Pending" {% if pay_stat=='Pending' %}selected{% endif %}>Pending</option>
+          <option value="Failed" {% if pay_stat=='Failed' %}selected{% endif %}>Failed</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+        <a href="{{ url_for('parking.history') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+      </div>
+    </div>
+  </div>
+</form>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th>ID</th><th>Reg. No.</th><th>Owner</th><th>Type</th>
+            <th>Slot</th><th>Lot</th><th>Entry</th><th>Exit</th>
+            <th>Duration</th><th>Amount</th><th>Parking</th><th>Payment</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for r in records %}
+        <tr>
+          <td class="text-muted">{{ r.parking_id }}</td>
+          <td><span class="badge bg-dark text-white font-monospace">{{ r.registration_number }}</span></td>
+          <td>{{ r.owner_name }}</td>
+          <td>{{ r.vehicle_type }}</td>
+          <td><span class="badge bg-secondary">{{ r.slot_number }}</span></td>
+          <td>{{ r.lot_name }}</td>
+          <td>{{ r.entry_time.strftime('%d %b %y %H:%M') if r.entry_time else '—' }}</td>
+          <td>{{ r.exit_time.strftime('%d %b %y %H:%M') if r.exit_time else '—' }}</td>
+          <td>{{ "%.2f h"|format(r.parking_duration) if r.parking_duration else '—' }}</td>
+          <td>{{ '₹%.2f'|format(r.total_amount) if r.total_amount else '—' }}</td>
+          <td>
+            {% if r.parking_status == 'Active' %}<span class="badge bg-success">Active</span>
+            {% else %}<span class="badge bg-secondary">Done</span>{% endif %}
+          </td>
+          <td>
+            {% if r.payment_status == 'Completed' %}
+              <span class="badge bg-success-soft text-success">{{ r.payment_method }}</span>
+            {% elif r.parking_status == 'Active' %}
+              <span class="badge bg-warning-soft text-warning">Pending</span>
+            {% else %}
+              <span class="badge bg-secondary">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="12" class="text-center text-muted py-4">No records found.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

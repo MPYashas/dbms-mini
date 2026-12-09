@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Reports – Smart Parking{% endblock %}
+{% block content %}
+<h4 class="fw-bold mb-4"><i class="bi bi-bar-chart-line me-2 text-primary"></i>Reports & Analytics</h4>
+
+<!-- Summary Row -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm text-center p-3">
+      <div class="text-muted small">Occupancy</div>
+      <div class="fs-3 fw-bold text-{{ 'danger' if occ_pct > 80 else ('warning' if occ_pct > 50 else 'success') }}">{{ occ_pct }}%</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm text-center p-3">
+      <div class="text-muted small">Total Monthly Revenue</div>
+      <div class="fs-3 fw-bold text-success">₹{{ "%.0f"|format(monthly[0].total if monthly else 0) }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-3">Daily Revenue (Last 30 Days)</h6>
+        <canvas id="dailyRevenueChart" height="80"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-3">Vehicle Type Sessions</h6>
+        <canvas id="vtypeChart" height="160"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-3">Peak Parking Hours</h6>
+        <canvas id="peakChart" height="100"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-3">Payment Method Distribution</h6>
+        <canvas id="payMethodChart" height="100"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Lot Revenue Table -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-3">Lot-wise Revenue</h6>
+        <table class="table table-sm mb-0">
+          <thead class="table-light"><tr><th>Lot</th><th>Sessions</th><th>Revenue</th></tr></thead>
+          <tbody>
+          {% for l in lot_rev %}
+          <tr>
+            <td>{{ l.lot_name }}</td>
+            <td>{{ l.sessions }}</td>
+            <td>₹{{ "%.2f"|format(l.revenue) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" class="text-muted text-center">No data</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-3">Monthly Revenue</h6>
+        <table class="table table-sm mb-0">
+          <thead class="table-light"><tr><th>Month</th><th>Transactions</th><th>Revenue</th></tr></thead>
+          <tbody>
+          {% for m in monthly %}
+          <tr>
+            <td>{{ m.month_name }} {{ m.yr }}</td>
+            <td>{{ m.transactions }}</td>
+            <td>₹{{ "%.2f"|format(m.total) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" class="text-muted text-center">No data</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const dailyData   = {{ daily | tojson }};
+const vtypeData   = {{ vtype | tojson }};
+const peakData    = {{ peak  | tojson }};
+const payMethData = {{ pay_meth | tojson }};
+
+// Daily Revenue
+new Chart(document.getElementById('dailyRevenueChart'), {
+  type: 'bar',
+  data: {
+    labels: dailyData.map(d => d.revenue_date),
+    datasets: [{
+      label: 'Revenue (₹)',
+      data: dailyData.map(d => d.total),
+      backgroundColor: '#0d6efd88',
+      borderColor: '#0d6efd',
+      borderWidth: 1
+    }]
+  },
+  options: { plugins: { legend: { display: false }}, scales: { y: { beginAtZero: true }}}
+});
+
+// Vehicle Type Pie
+new Chart(document.getElementById('vtypeChart'), {
+  type: 'doughnut',
+  data: {
+    labels: vtypeData.map(v => v.vehicle_type),
+    datasets: [{ data: vtypeData.map(v => v.sessions),
+      backgroundColor: ['#0dcaf0','#0d6efd','#ffc107'], borderWidth: 0 }]
+  },
+  options: { plugins: { legend: { position: 'bottom' }}, cutout: '60%' }
+});
+
+// Peak Hours
+new Chart(document.getElementById('peakChart'), {
+  type: 'line',
+  data: {
+    labels: peakData.map(p => p.hr + ':00'),
+    datasets: [{
+      label: 'Vehicles',
+      data: peakData.map(p => p.cnt),
+      fill: true,
+      backgroundColor: '#20c99733',
+      borderColor: '#20c997',
+      tension: 0.4
+    }]
+  },
+  options: { plugins: { legend: { display: false }}, scales: { y: { beginAtZero: true }}}
+});
+
+// Payment Method
+new Chart(document.getElementById('payMethodChart'), {
+  type: 'pie',
+  data: {
+    labels: payMethData.map(p => p.payment_method),
+    datasets: [{ data: payMethData.map(p => p.total),
+      backgroundColor: ['#20c997','#0d6efd','#fd7e14'], borderWidth: 0 }]
+  },
+  options: { plugins: { legend: { position: 'bottom' }}}
+});
+</script>
+{% endblock %}

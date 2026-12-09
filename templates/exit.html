@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Vehicle Exit – Smart Parking{% endblock %}
+{% block content %}
+<h4 class="fw-bold mb-4"><i class="bi bi-box-arrow-right me-2 text-warning"></i>Vehicle Exit & Billing</h4>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent fw-semibold">
+        <span class="badge bg-warning text-dark me-2">1</span>Find Active Session
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label">Registration Number</label>
+          <div class="input-group">
+            <input type="text" id="exitReg" class="form-control text-uppercase"
+                   placeholder="KA01AB1234" oninput="this.value=this.value.toUpperCase()"/>
+            <button class="btn btn-warning text-dark" onclick="findSession()">
+              <i class="bi bi-search"></i> Find
+            </button>
+          </div>
+        </div>
+        <div id="sessionError" class="alert alert-danger py-2 d-none"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm" id="billCard" style="display:none!important">
+      <div class="card-header bg-transparent fw-semibold">
+        <span class="badge bg-warning text-dark me-2">2</span>Bill & Payment
+      </div>
+      <div class="card-body">
+        <div class="row g-3 mb-3">
+          <div class="col-sm-6">
+            <div class="text-muted small">Vehicle</div>
+            <div class="fw-semibold font-monospace" id="b_reg"></div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small">Owner</div>
+            <div class="fw-semibold" id="b_owner"></div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small">Slot</div>
+            <div class="fw-semibold" id="b_slot"></div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small">Lot</div>
+            <div class="fw-semibold" id="b_lot"></div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small">Entry Time</div>
+            <div class="fw-semibold" id="b_entry"></div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small">Duration</div>
+            <div class="fw-semibold" id="b_dur"></div>
+          </div>
+        </div>
+
+        <div class="alert alert-success text-center py-3 mb-3">
+          <div class="text-muted small">Total Amount</div>
+          <div class="fs-2 fw-bold" id="b_amount"></div>
+        </div>
+
+        <form method="POST" action="{{ url_for('parking.complete_exit') }}">
+          <input type="hidden" name="parking_id" id="hidden_pid"/>
+          <div class="row g-2 mb-3">
+            <div class="col-sm-6">
+              <label class="form-label">Payment Method</label>
+              <select name="payment_method" class="form-select">
+                <option value="Cash">Cash</option>
+                <option value="UPI">UPI</option>
+                <option value="Card">Card</option>
+              </select>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label">Payment Status</label>
+              <select name="payment_status" class="form-select">
+                <option value="Completed">Completed</option>
+                <option value="Pending">Pending</option>
+                <option value="Failed">Failed</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Transaction Reference <span class="text-muted">(optional)</span></label>
+            <input type="text" name="transaction_reference" class="form-control" placeholder="UPI/Card transaction ID"/>
+          </div>
+          <button type="submit" class="btn btn-warning text-dark px-4">
+            <i class="bi bi-check-lg me-2"></i>Confirm Exit & Record Payment
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function findSession() {
+  const reg = document.getElementById('exitReg').value.trim();
+  if (!reg) return;
+  const errDiv  = document.getElementById('sessionError');
+  const billCard = document.getElementById('billCard');
+  errDiv.classList.add('d-none');
+  billCard.style.display = 'none';
+
+  fetch('/parking/api/active_session?reg=' + encodeURIComponent(reg))
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) {
+        errDiv.textContent = data.error;
+        errDiv.classList.remove('d-none');
+        return;
+      }
+      const b = data.bill;
+      document.getElementById('b_reg').textContent   = b.registration_number;
+      document.getElementById('b_owner').textContent  = b.owner_name;
+      document.getElementById('b_slot').textContent   = b.slot_number;
+      document.getElementById('b_lot').textContent    = b.lot_name;
+      document.getElementById('b_entry').textContent  = b.entry_time;
+      document.getElementById('b_dur').textContent    = b.duration_hours.toFixed(2) + ' hrs';
+      document.getElementById('b_amount').textContent = '₹' + b.total_amount.toFixed(2);
+      document.getElementById('hidden_pid').value     = b.parking_id;
+      billCard.style.removeProperty('display');
+    });
+}
+</script>
+{% endblock %}

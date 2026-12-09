@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Parking Slots – Smart Parking{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="fw-bold mb-0"><i class="bi bi-grid-3x3-gap me-2 text-primary"></i>Parking Slots</h4>
+  {% if session.role == 'admin' %}
+  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addSlotModal">
+    <i class="bi bi-plus-lg me-1"></i>Add Slot
+  </button>
+  {% endif %}
+</div>
+
+<!-- Filters -->
+<form method="GET" class="mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-auto">
+      <select name="lot_id" class="form-select form-select-sm">
+        <option value="">All Lots</option>
+        {% for l in lots %}<option value="{{ l.lot_id }}" {% if filter_lot|string == l.lot_id|string %}selected{% endif %}>{{ l.lot_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-auto">
+      <select name="slot_type" class="form-select form-select-sm">
+        <option value="">All Types</option>
+        {% for t in slot_types %}<option value="{{ t }}" {% if filter_type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-auto">
+      <select name="slot_status" class="form-select form-select-sm">
+        <option value="">All Statuses</option>
+        {% for s in slot_statuses %}<option value="{{ s }}" {% if filter_status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-auto"><button type="submit" class="btn btn-sm btn-primary">Filter</button></div>
+    <div class="col-auto"><a href="{{ url_for('parking_slots.list_slots') }}" class="btn btn-sm btn-outline-secondary">Reset</a></div>
+  </div>
+</form>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr><th>ID</th><th>Lot</th><th>Slot No.</th><th>Type</th><th>Floor</th><th>Status</th>{% if session.role=='admin' %}<th>Actions</th>{% endif %}</tr>
+        </thead>
+        <tbody>
+        {% for s in slots %}
+        <tr>
+          <td class="text-muted small">{{ s.slot_id }}</td>
+          <td>{{ s.lot_name }}</td>
+          <td><span class="badge bg-dark text-white font-monospace">{{ s.slot_number }}</span></td>
+          <td>
+            {% if s.slot_type == 'Two Wheeler' %}<span class="badge bg-info-soft text-info">Two Wheeler</span>
+            {% elif s.slot_type == 'Four Wheeler' %}<span class="badge bg-primary-soft text-primary">Four Wheeler</span>
+            {% else %}<span class="badge bg-warning-soft text-warning">Heavy Vehicle</span>{% endif %}
+          </td>
+          <td>{{ s.floor_number }}</td>
+          <td>
+            {% if s.slot_status == 'Available' %}<span class="badge bg-success">Available</span>
+            {% elif s.slot_status == 'Occupied' %}<span class="badge bg-warning text-dark">Occupied</span>
+            {% else %}<span class="badge bg-danger">Maintenance</span>{% endif %}
+          </td>
+          {% if session.role == 'admin' %}
+          <td>
+            <button class="btn btn-sm btn-outline-primary"
+                    onclick="openEditSlot({{ s.slot_id }}, '{{ s.slot_number }}', '{{ s.slot_type|e }}', '{{ s.slot_status }}', {{ s.floor_number }})">
+              <i class="bi bi-pencil"></i>
+            </button>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No slots found.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Add Slot Modal -->
+<div class="modal fade" id="addSlotModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form method="POST" action="{{ url_for('parking_slots.add_slot') }}" class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Add Parking Slot</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label">Parking Lot *</label>
+          <select name="lot_id" class="form-select" required>
+            <option value="">— Select Lot —</option>
+            {% for l in lots %}<option value="{{ l.lot_id }}">{{ l.lot_name }}</option>{% endfor %}
+          </select></div>
+        <div class="mb-3"><label class="form-label">Slot Number *</label>
+          <input type="text" name="slot_number" class="form-control text-uppercase" placeholder="FW-01" required/></div>
+        <div class="mb-3"><label class="form-label">Slot Type *</label>
+          <select name="slot_type" class="form-select" required>
+            <option value="">— Select Type —</option>
+            {% for t in slot_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select></div>
+        <div class="row">
+          <div class="col mb-3"><label class="form-label">Floor Number</label>
+            <input type="number" name="floor_number" class="form-control" value="1" min="1"/></div>
+          <div class="col mb-3"><label class="form-label">Initial Status</label>
+            <select name="slot_status" class="form-select">
+              <option value="Available">Available</option>
+              <option value="Maintenance">Maintenance</option>
+            </select></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Slot</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Slot Modal -->
+<div class="modal fade" id="editSlotModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form method="POST" id="editSlotForm" class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Edit Slot</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label">Slot Number *</label>
+          <input type="text" name="slot_number" id="es_num" class="form-control text-uppercase" required/></div>
+        <div class="mb-3"><label class="form-label">Slot Type *</label>
+          <select name="slot_type" id="es_type" class="form-select">
+            {% for t in slot_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select></div>
+        <div class="mb-3"><label class="form-label">Status</label>
+          <select name="slot_status" id="es_status" class="form-select">
+            <option value="Available">Available</option>
+            <option value="Maintenance">Maintenance</option>
+          </select></div>
+        <div class="mb-3"><label class="form-label">Floor Number</label>
+          <input type="number" name="floor_number" id="es_floor" class="form-control" min="1"/></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Update</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openEditSlot(id, num, type, status, floor) {
+  document.getElementById('editSlotForm').action = '/slots/' + id + '/edit';
+  document.getElementById('es_num').value    = num;
+  document.getElementById('es_type').value   = type;
+  document.getElementById('es_status').value = status === 'Occupied' ? 'Available' : status;
+  document.getElementById('es_floor').value  = floor;
+  new bootstrap.Modal(document.getElementById('editSlotModal')).show();
+}
+</script>
+{% endblock %}
